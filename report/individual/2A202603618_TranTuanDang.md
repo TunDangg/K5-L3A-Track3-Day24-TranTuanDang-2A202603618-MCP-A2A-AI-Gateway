@@ -4,7 +4,7 @@ Fork: https://github.com/TunDangg/K5-L3A-Track3-Day24-TranTuanDang-2A202603618-M
 
 ## 0. Dự đoán (viết và commit TRƯỚC khi chạy thí nghiệm)
 
-Commit dự đoán: `907036c` (2026-12-10T04:31:18Z), trước lần chạy `fault=0` đầu tiên lúc 2026-12-10T04:31:32Z trong `results/runs.csv`
+Commit dự đoán: `339ac15` (2026-12-10T04:31:18Z), trước lần chạy `fault=0` đầu tiên lúc 2026-12-10T04:31:32Z trong `results/runs.csv`
 
 | Điều kiện | Dự đoán `retries` | Dự đoán `fallback_cases` | Vì sao |
 |---|---|---|---|
