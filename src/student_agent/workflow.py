@@ -57,6 +57,7 @@ class CaseContext:
     gateway: ResilientGateway
     received: dict[str, dict[str, Any]] = field(default_factory=dict)  # tool -> evidence
     failed_tools: list[str] = field(default_factory=list)
+    degraded_reason: str | None = None  # set when the coordinator gives up on a conclusion
 
     # --- trace helpers: observable events only, no reasoning text -------------------------
     def assign(self, agent: str, code: str) -> None:
@@ -245,6 +246,7 @@ def _base_output(case_id: str) -> dict[str, Any]:
 
 def _degrade(ctx: CaseContext, reason: str) -> dict[str, Any]:
     """Not enough evidence: report it, refund nothing, cite only what was really received."""
+    ctx.degraded_reason = ctx.degraded_reason or reason
     refs = [ev["evidence_ref"] for ev in ctx.received.values()]
     return insufficient_evidence_output(ctx.case_id, reason=reason, evidence_refs=refs)
 
@@ -471,10 +473,16 @@ def verifier(ctx: CaseContext, out: dict[str, Any]) -> dict[str, Any]:
 
     if problems:
         out = _degrade(ctx, problems[0])
-        code = f"DOWNGRADED_{problems[0]}"
+        code = f"DOWNGRADED_{problems[0]}"  # the draft broke an invariant
+    elif ctx.degraded_reason:
+        code = f"DEGRADED_{ctx.degraded_reason}"  # e.g. a source stayed down after retries
     else:
         code = "PASS"
+    attributes: dict[str, str | int | float | bool | None] = {
+        "primary_issue": out["assessment"]["primary_issue"]}
+    if ctx.failed_tools:
+        attributes["failed_tools"] = ",".join(ctx.failed_tools)[:200]
     ctx.trace.emit(case_id=ctx.case_id, event_type="verification_completed", actor=VERIFIER,
                    decision_code=code[:80], evidence_refs=out["evidence_refs"][:20],
-                   attributes={"primary_issue": out["assessment"]["primary_issue"]})
+                   attributes=attributes)
     return out
