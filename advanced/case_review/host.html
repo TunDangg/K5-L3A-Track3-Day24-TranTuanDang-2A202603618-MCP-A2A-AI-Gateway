@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>case-review · dev host</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color:#1d2433;
+         display:grid; grid-template-columns:260px 1fr 320px; height:100vh; }
+  aside, section { overflow:auto; border-right:1px solid #d0d5dd; }
+  header { padding:10px 12px; border-bottom:1px solid #d0d5dd; font-weight:600; background:#f8f9fb; }
+  .case { padding:6px 12px; cursor:pointer; border-bottom:1px solid #eaecf0; }
+  .case:hover, .case.active { background:#e8f0fe; }
+  .case small { display:block; color:#667085; }
+  iframe { width:100%; border:0; display:block; min-height:300px; }
+  #log { font:11px ui-monospace, Menlo, monospace; padding:8px; white-space:pre-wrap; }
+  #log div { border-bottom:1px dashed #eaecf0; padding:2px 0; }
+  .in { color:#2e548a; } .out { color:#2f8f5b; }
+</style>
+</head>
+<body>
+<aside><header>Cases (list_cases)</header><div id="cases"></div></aside>
+<section><header id="frameTitle">MCP App · ui://case-review/review.html</header><div id="frameBox"></div></section>
+<section><header>JSON-RPC qua postMessage</header><div id="log"></div></section>
+<script>
+"use strict";
+// Host side of MCP Apps (ext-apps stable 2026-01-26).
+let ui = null, frame = null, currentCase = null;
+
+function log(dir, msg) {
+  const line = document.createElement("div");
+  line.className = dir === "→ view" ? "out" : "in";
+  const label = msg.method || ("response #" + msg.id);
+  line.textContent = dir + "  " + label;
+  document.getElementById("log").prepend(line);
+}
+async function mcpCall(name, args) {
+  const r = await fetch("/api/call", { method: "POST", headers: { "content-type": "application/json" },
+                                       body: JSON.stringify({ name, arguments: args }) });
+  return r.json();
+}
+function toView(msg) { log("→ view", msg); frame.contentWindow.postMessage({ jsonrpc: "2.0", ...msg }, "*"); }
+
+window.addEventListener("message", async (event) => {
+  if (!frame || event.source !== frame.contentWindow) return;   // only our iframe
+  const msg = event.data;
+  if (!msg || msg.jsonrpc !== "2.0") return;
+  log("← view", msg);
+  if (msg.method === "ui/initialize") {
+    toView({ id: msg.id, result: {
+      protocolVersion: "2026-01-26",
+      hostInfo: { name: "case-review-devhost", version: "1.0.0" },
+      hostCapabilities: { serverTools: {} },
+      hostContext: { theme: "light", displayMode: "inline" } } });
+  } else if (msg.method === "ui/notifications/initialized") {
+    const args = { case_id: currentCase };
+    toView({ method: "ui/notifications/tool-input", params: { arguments: args } });
+    const result = await mcpCall("review_case", args);
+    toView({ method: "ui/notifications/tool-result", params: result });
+  } else if (msg.method === "tools/call") {
+    const name = msg.params && msg.params.name;
+    const vis = ui.visibility[name] || [];
+    if (!vis.includes("app")) {   // the view may only call tools visible to apps
+      toView({ id: msg.id, error: { code: -32602, message: "tool not available to the app: " + name } });
+      return;
+    }
+    const result = await mcpCall(name, msg.params.arguments || {});
+    toView({ id: msg.id, result });
+    if (name === "flag_case") loadCases();
+  } else if (msg.method === "ui/notifications/size-changed") {
+    frame.style.height = Math.max(300, msg.params.height) + "px";
+  } else if (msg.id !== undefined && msg.method) {
+    toView({ id: msg.id, error: { code: -32601, message: "Method not found" } });
+  }
+});
+
+function openCase(caseId) {
+  currentCase = caseId;
+  document.querySelectorAll(".case").forEach((n) => n.classList.toggle("active", n.dataset.id === caseId));
+  document.getElementById("frameTitle").textContent = "review_case(" + caseId + ") · " + ui.uri;
+  frame = document.createElement("iframe");
+  frame.setAttribute("sandbox", "allow-scripts");   // no same-origin: the view cannot reach the host DOM
+  frame.srcdoc = ui.html;
+  document.getElementById("frameBox").replaceChildren(frame);
+}
+
+let flagged = new Set();
+async function loadCases() {
+  const [cases, flags] = await Promise.all([mcpCall("list_cases", {}), mcpCall("list_flagged", {})]);
+  flagged = new Set(flags.structuredContent.flags.map((f) => f.case_id));
+  const box = document.getElementById("cases");
+  box.replaceChildren();
+  for (const c of cases.structuredContent.cases) {
+    const item = document.createElement("div");
+    item.className = "case" + (c.case_id === currentCase ? " active" : "");
+    item.dataset.id = c.case_id;
+    item.textContent = (flagged.has(c.case_id) ? "⚑ " : "") + c.case_id;
+    const small = document.createElement("small");
+    small.textContent = c.primary_issue + " · " + c.recommended_refund_brl + " BRL" +
+      (c.data_conflicts ? " · conflict" : "");
+    item.appendChild(small);
+    item.addEventListener("click", () => openCase(c.case_id));
+    box.appendChild(item);
+  }
+}
+
+(async () => {
+  ui = await (await fetch("/api/ui")).json();
+  if (ui.mimeType !== "text/html;profile=mcp-app") throw new Error("unexpected MIME " + ui.mimeType);
+  await loadCases();
+  const first = new URLSearchParams(location.search).get("case") || "L3A_MOCK_001";
+  openCase(first);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "width": 1500, "height": 1150,
+  "steps": [
+    {"goto": "http://127.0.0.1:8004/?case=L3A_MOCK_063"},
+    {"waitFor": "document.getElementById('case').options.length > 0"},
+    {"eval": "(async () => { for (let i = 1; i <= 25; i++) { await investigate(); if (document.querySelector('#calls .retry')) return 'retry seen on attempt ' + i; } return 'no retry in 25 runs'; })()"},
+    {"wait": 500},
+    {"shot": "advanced/screenshots/agui-1-timeline-retry.png"},
+    {"eval": "document.getElementById('question').value = 'Hoàn bao nhiêu?'; document.getElementById('ask').requestSubmit(); 'q1'"},
+    {"wait": 800},
+    {"eval": "document.getElementById('question').value = 'Ai chịu trách nhiệm?'; document.getElementById('ask').requestSubmit(); 'q2'"},
+    {"wait": 800},
+    {"eval": "document.getElementById('question').value = 'Có xung đột dữ liệu không, bằng chứng nào?'; document.getElementById('ask').requestSubmit(); 'q3'"},
+    {"wait": 1000},
+    {"eval": "document.getElementById('status').textContent + ' | retries shown: ' + document.querySelectorAll('#calls .retry').length"},
+    {"shot": "advanced/screenshots/agui-2-chat.png"}
+  ]
+}

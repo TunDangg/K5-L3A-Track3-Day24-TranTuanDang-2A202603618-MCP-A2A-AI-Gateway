@@ -1,0 +1,72 @@
+{
+  "width": 1500,
+  "height": 1250,
+  "steps": [
+    {
+      "goto": "http://127.0.0.1:8003/?case=L3A_MOCK_007"
+    },
+    {
+      "waitFor": "document.getElementById('log').textContent.includes('ui/notifications/tool-result')"
+    },
+    {
+      "wait": 800
+    },
+    {
+      "shot": "advanced/screenshots/mcp-apps-1-case007.png"
+    },
+    {
+      "eval": "document.querySelector('.case[data-id=\"L3A_MOCK_063\"]').click(); 'open 063'"
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "shot": "advanced/screenshots/mcp-apps-2-case063.png"
+    },
+    {
+      "frameEval": "document.getElementById('reason').value='DATA_CONFLICT_CHECK'; document.getElementById('flag').click(); 'clicked flag'"
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "frameEval": "document.getElementById('status').textContent"
+    },
+    {
+      "eval": "window.scrollTo(0, document.body.scrollHeight); document.querySelector('section').scrollTo(0, 99999); 'scrolled'"
+    },
+    {
+      "wait": 300
+    },
+    {
+      "shot": "advanced/screenshots/mcp-apps-3-flag063.png"
+    },
+    {
+      "frameEval": "document.getElementById('flag').click(); 'clicked again'"
+    },
+    {
+      "wait": 1200
+    },
+    {
+      "frameEval": "document.getElementById('status').textContent"
+    },
+    {
+      "eval": "document.querySelector('section').scrollTo(0, 99999); 'scrolled'"
+    },
+    {
+      "shot": "advanced/screenshots/mcp-apps-3b-flag063-again.png"
+    },
+    {
+      "eval": "document.querySelector('aside').scrollTo(0, 99999); 'scroll list'"
+    },
+    {
+      "eval": "document.querySelector('.case[data-id=\"L3A_MOCK_005\"]').click(); 'open 005'"
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "shot": "advanced/screenshots/mcp-apps-4-case005.png"
+    }
+  ]
+}

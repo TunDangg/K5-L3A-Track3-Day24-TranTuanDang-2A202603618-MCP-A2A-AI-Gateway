@@ -199,7 +199,7 @@ AI đã dùng (công cụ, cho phần nào), tài liệu đã đọc, người �
   hoạch; cài môi trường, tải dữ liệu; viết script khám phá dữ liệu qua MCP (gọi `get_policy` và các
   tool, không đọc file của server); viết `src/student_agent/workflow.py`; viết `ARCHITECTURE.md`;
   tính và soạn dự đoán ở mục 0 (từ công thức p + p² và p³, trước khi chạy); chạy thí nghiệm,
-  `simulate`, chạy final, và soạn báo cáo này từ số đo trong `results/runs.csv` và trace. Mình đã
+  `simulate`, chạy final, viết hai bài bonus trong `advanced/` (code, test, demo, ảnh chụp), và soạn báo cáo này từ số đo trong `results/runs.csv` và trace. Mình đã
   đọc lại và giải thích được từng phần của `workflow.py`.
 - **Tài liệu**: `README.md`, `docs/GUIDE.md`, `docs/mock-server.md`, `docs/resilience.md`,
   `RUBRIC.md`, `RULES.md`, `CHECKPOINTS.md`, `SUBMISSION.md`, schema
@@ -208,4 +208,46 @@ AI đã dùng (công cụ, cho phần nào), tài liệu đã đọc, người �
 
 ## 6. Bonus (nếu làm)
 
-Không làm bài bonus.
+Làm cả hai bài. Code trong `advanced/`, hướng dẫn chạy và bảng tiêu chí trong
+[`advanced/README.md`](../../advanced/README.md). Test: `python -m pytest -q advanced/tests`
+(17 test pass). Không sửa `solve_case`; demo không ghi vào `outputs/` hay `traces/trace.jsonl`.
+
+### 6.1 MCP Apps: màn hình duyệt case (`advanced/case_review/`)
+
+- Server `case-review` (`python -m advanced.case_review.server`): `review_case` gắn
+  `ui://case-review/review.html`, `flag_case` chỉ cho UI (`visibility=["app"]`), `list_cases`,
+  `list_flagged`. Chỉ đọc `outputs/` và `traces/`; `case_id` kiểm bằng `CASE_ID_PATTERN` trước khi
+  đọc file.
+- Test bằng client in-process `async with Client(server)`: metadata UI, MIME
+  `text/html;profile=mcp-app`, phát hiện evidence không liên kết, chặn `../secrets`, `flag_case`
+  idempotent.
+- Demo bằng host cục bộ (`python -m advanced.case_review.devhost`): host đọc resource, nhúng vào iframe
+  sandbox và cài phía host của giao thức JSON-RPC qua `postMessage`. Duyệt 3 case (007, 063, 005),
+  đánh dấu 063 với `DATA_CONFLICT_CHECK`; bấm lần hai thì server trả "đã có cờ từ trước",
+  `review/flags.jsonl` vẫn 1 dòng.
+
+![Duyệt L3A_MOCK_007](../../advanced/screenshots/mcp-apps-1-case007.png)
+![Duyệt L3A_MOCK_063, có data conflict](../../advanced/screenshots/mcp-apps-2-case063.png)
+![Đánh dấu L3A_MOCK_063 lần hai: idempotent](../../advanced/screenshots/mcp-apps-3b-flag063-again.png)
+![Duyệt L3A_MOCK_005](../../advanced/screenshots/mcp-apps-4-case005.png)
+
+### 6.2 AG-UI: timeline điều tra và chat (`advanced/agui/`)
+
+- Server `python -m advanced.agui.server`: `POST /agui` nhận `RunAgentInput`, stream SSE. Bọc
+  gateway và trace bằng `ObservingGateway`, `ObservingSource`, `ObservingTrace` để biến lời gọi MCP
+  thành `TOOL_CALL_*`, trace thành `STEP_*` và `STATE_DELTA`. Trace demo ghi ra
+  `traces/agui-trace.jsonl`.
+- Chat trả lời bằng luật chỉ từ output đã lưu theo `threadId` (không LLM, không gọi thêm MCP).
+- Test: thứ tự event (`RUN_STARTED` đầu; đúng một `RUN_FINISHED` hoặc `RUN_ERROR` ở cuối; text
+  message và tool call đủ bộ, cùng id; step khớp tên), dựng lại state từ snapshot + delta ra
+  `status="done"` với đủ 5 loại event bắt buộc, câu hỏi tiếp trong cùng thread, solver lỗi thành
+  `RUN_ERROR`, retry vẫn hoàn tất, đóng stream giữa chừng không treo.
+- Demo với `day24 mock-server --fault-rate 0.05`: điều tra lặp L3A_MOCK_063, ở lần thứ 6
+  `get_policy` bị lỗi 503, UI hiện "retry ×1 rồi thành công" và điều tra vẫn kết thúc `PASS`; sau đó
+  hỏi "Hoàn bao nhiêu?", "Ai chịu trách nhiệm?", "Có xung đột dữ liệu không, bằng chứng nào?".
+
+![Timeline AG-UI, tool call bị retry vẫn hoàn tất](../../advanced/screenshots/agui-1-timeline-retry.png)
+![Chat hỏi tiếp trong cùng thread](../../advanced/screenshots/agui-2-chat.png)
+
+Ảnh được chụp tự động bằng Chrome headless qua DevTools Protocol (`advanced/demo/cdp.mjs`); thao
+tác bấm Flag và gửi câu hỏi là thao tác thật trên UI, không phải ảnh dựng.
